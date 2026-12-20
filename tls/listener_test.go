@@ -471,3 +471,61 @@ func TestListenSingleProto(t *testing.T) {
 
 	req.NoError(fooListener.Close())
 }
+
+// A client that finishes its handshake as soon as ListenTLS registers its protocol must be
+// delivered by Accept. The listener has to be complete before it is published to the shared
+// listener; otherwise tlsAccept races ListenTLS on connCh (and a nil connCh drops the conn).
+func TestListenTLSAcceptsConnRacingRegistration(t *testing.T) {
+	req := require.New(t)
+
+	ident := &identity.TokenId{Identity: serverId, Token: "test"}
+	testAddress := "localhost:14446"
+
+	fooListener, err := Listen(testAddress, "fooListener", ident, makeGreeter("foo"), "foo")
+	req.NoError(err)
+	defer func() { _ = fooListener.Close() }()
+
+	cltTLS := clientId.ClientTLSConfig().Clone()
+	cltTLS.NextProtos = []string{"race"}
+
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			conn, err := tls.DialWithDialer(&net.Dialer{Timeout: time.Second}, "tcp", testAddress, cltTLS)
+			if err == nil {
+				<-stop
+				_ = conn.Close()
+				return
+			}
+		}
+	}()
+
+	time.Sleep(20 * time.Millisecond)
+
+	config := ident.ServerTLSConfig().Clone()
+	config.NextProtos = []string{"race"}
+	l, err := ListenTLS(testAddress, "race", config)
+	req.NoError(err)
+	defer func() { _ = l.Close() }()
+
+	accepted := make(chan net.Conn, 1)
+	go func() {
+		c, err := l.Accept()
+		if err == nil {
+			accepted <- c
+		}
+	}()
+
+	select {
+	case c := <-accepted:
+		_ = c.Close()
+	case <-time.After(5 * time.Second):
+		t.Fatal("connection accepted during ListenTLS registration was never delivered")
+	}
+}
