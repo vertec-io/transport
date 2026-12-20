@@ -130,22 +130,24 @@ func (self *tlsListener) tlsAccept(conn transport.Conn) {
 func ListenTLS(bindAddress, name string, config *tls.Config) (net.Listener, error) {
 	log := logging.For("transport.tls").With("endpoint", name+"/"+Type+":"+bindAddress)
 
-	l := &tlsListener{}
+	l := &tlsListener{
+		connCh: make(chan *Connection, 16),
+	}
 
 	handler := &protocolHandler{
 		name:    name,
 		tls:     config,
 		acceptF: l.tlsAccept,
 	}
+	// finish building the listener before registering it: once registered, a handshake on the
+	// shared listener can call tlsAccept, which reads connCh
+	l.handler = handler
 
 	err := registerWithSharedListener(bindAddress, handler)
 	if err != nil {
 		log.Error("failed to register with shared listener", "error", err)
 		return nil, err
 	}
-
-	l.handler = handler
-	l.connCh = make(chan *Connection, 16)
 
 	return l, nil
 }
