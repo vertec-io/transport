@@ -2,7 +2,5 @@
   "check": "go vet ./... && go test ./...",
   "prefetch": ["go"],
   "landOnOwnTests": ["main"],
-  "live": { "check": "go vet ./... && go test ./...", "handIn": "go build ./... && go vet ./..." },
-  "timeoutMin": 10,
-  "tests": ["**/*_test.go"]
+  "live": { "check": "go vet ./... && go test ./...", "handIn": "go build ./... && go vet ./..." }
 }
