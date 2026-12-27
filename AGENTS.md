@@ -8,10 +8,10 @@ Transport is Phantom's fork of the OpenZiti Go transport library: it gives Phant
 - What the work stands on comes first: an approved design and the components it needs. If one is missing, make that before the feature.
 - Take related issues together and finish them one after another in the same checkout.
 - Hand in small. Name the pieces of a larger piece of work before you start, build and land the first, and open an issue for each of the others that somebody else can do beside you.
-- Commit each piece that works by itself, and land it on `dev`. `main` is what is released, and moves only by a deliberate release of a version that was tried as built.
-- A change is finished when you have used it in the running app as that user would, including what must be refused, and it is on `dev`.
+- Commit each piece that works by itself, and land it on `main`. There is no `dev` here: reviewed work lands on `main` at once, on the tests it touches (`landOnOwnTests` in `.factory.json`).
+- A change is finished when you have used it in the running app as that user would, including what must be refused, and it is on `main`.
 - Most changes land without a review and are improved from there. Before landing, one fresh agent reviews a change only if it can let the wrong person in, lose or change saved work, send or show a customer something wrong, or change how releases are made. It gets those risks, not your opinion, and answers with what must be fixed. Fix that and land, without a second round. In doubt, land it.
-- Fix forward. If `dev` is broken, fixing it comes first, whoever broke it.
+- Fix forward. If `main` is broken, fixing it comes first, whoever broke it.
 - If the issue leaves something open, choose what fits its intent best, say so on the issue and keep going. Ask only when you lack access.
 - Before a release, one agent tries to break in.
 
@@ -23,8 +23,8 @@ Transport is Phantom's fork of the OpenZiti Go transport library: it gives Phant
 
 ## The check
 
-- It runs the steps in `tools/steps.ts` that look at the files you changed. `covers` says which files a step looks at. A new step gets a `covers`, unless it must see every change.
-- `all` runs everything. That happens right after landing and before a release. You don't need it for your own change.
+- `check` in `.factory.json` asks the factory which Go packages the change reaches (`node "$FACTORY_CHANGE_TESTS" go`, "Choose the tests of a change" in the factory's `factory/README.md`): the packages of the changed files and those that import them, every package when `go.mod` or `go.sum` changed. It runs `go vet` and `go test` on the `test` packages it prints and `go vet` on the `build` ones.
+- When `FACTORY_CHANGE_TESTS` is unset or fails, it runs `go vet ./... && go test ./...`. So does `live.check`, after each landing; `live.quick` runs the narrowed check. You don't need the whole run for your own change.
 - When it takes longer than your work did, that is worth an issue of its own: name the step and its seconds.
 - Workflows on GitHub start only by hand. The check is what decides.
 
@@ -43,9 +43,9 @@ Transport is Phantom's fork of the OpenZiti Go transport library: it gives Phant
 ## Layout
 
 - The root package (`address.go`, `dialer.go`, `connection.go`) holds the shared types and parses an address such as `tls:host:port` to the transport that serves it.
-- One folder per transport: `tcp/`, `tls/`, `dtls/`, `udp/`, `ws/`, `wss/`. Each has its `address.go`; the first four also have their dialer and listener.
+- One folder per transport: `tcp/`, `tls/`, `dtls/`, `udp/`, `ws/`, `wss/`. Each has its `address.go`. `tcp/`, `tls/`, `dtls/`, `udp/` and `wss/` also have their dialer and listener; `ws/` only parses its address.
 - `udpconn/` makes UDP look like connections, `proxies/` dials through an HTTP CONNECT proxy, `shaper/` limits a connection's rate.
-- `go vet ./... && go test ./...` is the check (`.factory.json`). Most code comes from upstream OpenZiti; keep it close to upstream so updates merge.
+- The check (`.factory.json`, see The check above) vets and tests the packages a change reaches. Most code comes from upstream OpenZiti; keep it close to upstream so updates merge.
 
 ## How we write code
 

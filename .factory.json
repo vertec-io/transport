@@ -1,6 +1,10 @@
 {
-  "check": "go vet ./... && go test ./...",
+  "check": "f=$(mktemp) && if [ -n \"$FACTORY_CHANGE_TESTS\" ] && node \"$FACTORY_CHANGE_TESTS\" go > \"$f\"; then while read -r lang kind root pkgs; do [ \"$lang\" = go ] || continue; case \"$kind\" in test) (cd \"$root\" && go vet $pkgs && go test $pkgs) ;; build) (cd \"$root\" && go vet $pkgs) ;; esac || exit 1; done < \"$f\"; else go vet ./... && go test ./...; fi",
   "prefetch": ["go"],
   "landOnOwnTests": ["main"],
-  "live": { "check": "go vet ./... && go test ./...", "handIn": "go build ./... && go vet ./..." }
+  "live": {
+    "check": "go vet ./... && go test ./...",
+    "quick": "f=$(mktemp) && if [ -n \"$FACTORY_CHANGE_TESTS\" ] && node \"$FACTORY_CHANGE_TESTS\" go > \"$f\"; then while read -r lang kind root pkgs; do [ \"$lang\" = go ] || continue; case \"$kind\" in test) (cd \"$root\" && go vet $pkgs && go test $pkgs) ;; build) (cd \"$root\" && go vet $pkgs) ;; esac || exit 1; done < \"$f\"; else go vet ./... && go test ./...; fi",
+    "handIn": "go build ./... && go vet ./..."
+  }
 }
